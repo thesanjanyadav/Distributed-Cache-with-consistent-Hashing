@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RingCache · Distributed cache with consistent hashing</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<i class="aur" style="width:420px;height:420px;background:var(--c3);top:-120px;left:-100px"></i><i class="aur" style="width:380px;height:380px;background:var(--c1);bottom:-100px;right:-80px;animation-delay:-6s"></i><i class="aur" style="width:300px;height:300px;background:var(--c0);top:40%;left:55%;animation-delay:-11s"></i>
+<div class="wrap">
+<header>
+  <div class="logo"><i></i>RingCache</div>
+  <nav id="nav"><button data-v="dash" class="on">Dashboard</button><button data-v="cmp">Ring vs modulo</button><button data-v="how">How it works</button></nav>
+  <span class="badge" id="mode"></span>
+  <button class="theme" id="theme" aria-label="Switch theme">☾</button>
+</header>
+<span class="eb">DISTRIBUTED SYSTEMS · HASHING</span>
+<h1>Consistent Hashing for a Distributed Cache</h1>
+<p class="sub">Servers and keys share one hash ring. Add or remove a server and only a small slice of keys moves, never the whole cache.</p>
+
+<div class="mq"><div class="mqi"><span>MD5 → 32-bit ring</span><span>only ~1/N keys move on scale-out</span><span>virtual nodes smooth the load</span><span>LRU eviction per server</span><span>TTL expiry</span><span>O(log n) lookup by binary search</span><span>MD5 → 32-bit ring</span><span>only ~1/N keys move on scale-out</span><span>virtual nodes smooth the load</span><span>LRU eviction per server</span><span>TTL expiry</span><span>O(log n) lookup by binary search</span><span>MD5 → 32-bit ring</span><span>only ~1/N keys move on scale-out</span><span>virtual nodes smooth the load</span><span>LRU eviction per server</span><span>TTL expiry</span><span>O(log n) lookup by binary search</span><span>MD5 → 32-bit ring</span><span>only ~1/N keys move on scale-out</span><span>virtual nodes smooth the load</span><span>LRU eviction per server</span><span>TTL expiry</span><span>O(log n) lookup by binary search</span></div></div>
+<section class="view on" id="dash">
+<div class="grid">
+  <div class="card ringcard"><h2>Hash ring</h2>
+    <div class="ringbox"><svg id="ring" viewBox="0 0 600 600"></svg></div>
+    <div id="legend" class="row" style="justify-content:center;margin-top:18px"></div><p class="mut" style="text-align:center;margin:8px 0 0">Look up a key or click the ring to see which server owns that spot.</p>
+  </div>
+  <div>
+    <div class="card"><h2>Cluster controls</h2>
+      <div class="row"><input type="text" id="srvName" placeholder="server name (optional), e.g. Server-4"><input type="number" id="srvCap" value="500" min="10" title="Capacity (max keys)" style="max-width:110px;flex:none"><button class="btn p" id="addNode">+ Add server</button></div>
+      <div class="row"><button class="btn t" onclick="bulk(20)">+ 20 keys</button><button class="btn t" onclick="bulk(200)">+ 200 keys</button><button class="btn" onclick="clearKeys()">Clear keys</button></div>
+      <div class="row"><span>Virtual nodes per server</span><input type="range" id="vn" min="1" max="100" value="28"><b id="vnv" class="mono">28</b></div>
+      <div class="row"><input type="text" id="key" placeholder="key, e.g. user:42"><input type="text" id="val" placeholder="value (optional)"></div>
+      <div class="row"><input type="number" id="ttl" placeholder="TTL sec" style="max-width:110px;flex:none"><button class="btn p" id="put">Save key</button><button class="btn t" id="find">Find owner</button><button class="btn d" id="del">Delete</button></div>
+      <p class="mut" style="font-size:13px;margin:4px 0 0">Type a key, press <b>Save key</b> to store it, then <b>Find owner</b> to see which server holds it.</p>
+      <div class="res" id="res"></div>
+    </div>
+    <div class="card"><h2>Cluster health</h2>
+      <div class="stats" id="stats"></div>
+      <div id="nodes"></div>
+    </div>
+    <div class="card"><h2>Live activity</h2><div id="log"><div class="lg">Waiting for activity…</div></div></div>
+  </div>
+</div>
+</section>
+
+<section class="view" id="cmp">
+<div class="card"><h2>How many keys move when the cluster grows?</h2>
+  <div class="row"><input type="number" id="ck" value="10000"><input type="number" id="cf" value="4"><input type="number" id="ct" value="5"><button class="btn p" id="runCmp">Compare</button></div>
+  <p class="mut">Fields: number of keys, servers before, servers after.</p>
+  <div id="cmpOut" class="empty">Press Compare to run the experiment on the backend.</div>
+</div></section>
+
+<section class="view" id="how">
+<div class="card"><h2>Three steps, one idea</h2>
+  <div class="steps">
+    <div class="step"><b>1. Hash the key</b><p class="mut">The key is turned into a number from 0 to 2³²−1 with MD5. That number is a position on the ring.</p></div>
+    <div class="step"><b>2. Find its angle</b><p class="mut">Position ÷ 2³² × 360° gives the angle. Servers get many positions too, called virtual nodes.</p></div>
+    <div class="step"><b>3. Walk clockwise</b><p class="mut">The first virtual node you meet owns the key. Remove that server and its keys slide to the next one.</p></div>
+  </div></div>
+<div class="card"><h2>Glossary</h2>
+  <p><b>Hit</b> <span class="mut">The owner server had the key.</span></p>
+  <p><b>Miss</b> <span class="mut">The owner did not have it, or it expired.</span></p>
+  <p><b>LRU</b> <span class="mut">When a server is full it drops the least recently used key.</span></p>
+  <p><b>Vnode</b> <span class="mut">One of many ring positions a single server owns. More vnodes means more even load.</span></p>
+  <p><b>CV</b> <span class="mut">Variation of keys per server. Lower is more even.</span></p>
+</div></section>
+<footer class="ft"><b>RingCache</b> · Consistent hashing · Virtual nodes · LRU + TTL · Node.js &amp; Express</footer>
+</div>
+
+<div id="modal"><div class="card"><h2 id="mt"></h2><div id="mb"></div><div class="row" style="margin-top:16px"><button class="btn p" onclick="modal.classList.remove('show')">Close</button></div></div></div>
+<div id="toast"></div>
+
+<script src="app.js?v=3"></script>
+</body>
+</html>
